@@ -20,7 +20,7 @@ Groq's Llama 3.3 70B to answer using only that code as context.
 - A free Groq API key: https://console.groq.com/keys
 
 
-## 4. Using the app
+## 2. Using the app
 
 1. Paste a **small, public** GitHub repo URL (start small — a few dozen to a
    couple hundred files. Big monorepos will take a long time to embed on a
