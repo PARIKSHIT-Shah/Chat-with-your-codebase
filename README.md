@@ -19,46 +19,6 @@ Groq's Llama 3.3 70B to answer using only that code as context.
   - Free cloud: a [MongoDB Atlas](https://www.mongodb.com/cloud/atlas/register) cluster (free tier is fine)
 - A free Groq API key: https://console.groq.com/keys
 
-## 2. Backend setup
-
-```bash
-cd server
-npm install
-cp .env.example .env
-```
-
-Edit `.env`:
-```
-GROQ_API_KEY=your_real_groq_key
-MONGO_URI=mongodb://127.0.0.1:27017/chat-with-codebase
-PORT=5000
-```
-
-Start it:
-```bash
-npm start
-```
-
-You should see:
-```
-MongoDB connected
-Server running on http://localhost:5000
-```
-
-> First time you ingest a repo, `transformers.js` downloads a small embedding
-> model (~90mb) and caches it in `server/.cache`. This only happens once.
-
-## 3. Frontend setup
-
-In a second terminal:
-```bash
-cd client
-npm install
-npm run dev
-```
-
-Open the URL it prints (usually `http://localhost:5173`). Vite is already
-configured to proxy `/api` requests to `http://localhost:5000`.
 
 ## 4. Using the app
 
