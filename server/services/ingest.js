@@ -3,12 +3,10 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const crypto = require("crypto");
-
 const CODE_EXTENSIONS = [
   ".js", ".jsx", ".ts", ".tsx", ".py", ".java", ".go", ".rb",
   ".c", ".cpp", ".h", ".hpp", ".cs", ".php", ".md", ".json",
 ];
-
 const IGNORE_DIRS = new Set([
   ".git", "node_modules", "dist", "build", "__pycache__", ".next", "venv",
 ]);
@@ -20,7 +18,7 @@ function repoSlug(repoUrl) {
 async function cloneRepo(repoUrl) {
   const localPath = path.join(os.tmpdir(), "cwc-repos", repoSlug(repoUrl));
   if (fs.existsSync(localPath)) {
-    // Repo already cloned previously - pull latest instead of re-cloning
+
     try {
       await simpleGit(localPath).pull();
     } catch (e) {
@@ -34,6 +32,8 @@ async function cloneRepo(repoUrl) {
   }
   return localPath;
 }
+
+const MAX_FILES = 150;
 
 function collectFiles(dir, extensions = CODE_EXTENSIONS) {
   let results = [];
@@ -54,10 +54,10 @@ function collectFiles(dir, extensions = CODE_EXTENSIONS) {
       if (stat.size < 300 * 1024) results.push(fullPath);
     }
   }
-  return results;
+  return results.slice(0, MAX_FILES);
 }
 
-function chunkFile(filePath, rootPath, chunkSize = 1200, overlap = 150) {
+function chunkFile(filePath, rootPath, chunkSize = 2000, overlap = 200) {
   const text = fs.readFileSync(filePath, "utf-8");
   const relativePath = path.relative(rootPath, filePath);
   const lines = text.split("\n");
