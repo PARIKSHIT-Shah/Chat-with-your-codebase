@@ -2,9 +2,9 @@ const express = require("express");
 const router = express.Router();
 const CodeChunk = require("../models/CodeChunk");
 const { cloneRepo, collectFiles, chunkFile, repoSlug } = require("../services/ingest");
-const { embedText } = require("../services/embed");
+const { embedBatch } = require("../services/embed");
 
-// In-memory job tracker, keyed by repo slug. Fine for a single-instance dev app.
+// In-memory job tracker, keyed by repo slug. Fine for a single local instance.
 const jobs = {};
 
 router.post("/ingest", async (req, res) => {
@@ -26,22 +26,27 @@ router.post("/ingest", async (req, res) => {
       const localPath = await cloneRepo(repoUrl);
       const files = collectFiles(localPath);
 
+      if (files.length === 0) {
+        throw new Error("No supported code files found in this repo.");
+      }
+
       let allChunks = [];
       for (const file of files) {
         allChunks = allChunks.concat(chunkFile(file, localPath));
       }
 
       jobs[repo].total = allChunks.length;
-      await CodeChunk.deleteMany({ repo });
+      await CodeChunk.deleteMany({ repo }); // also clears old chunks on re-index
 
-      const BATCH_SIZE = 20;
-      for (let i = 0; i < allChunks.length; i += BATCH_SIZE) {
-        const batch = allChunks.slice(i, i + BATCH_SIZE);
-        const docs = [];
-        for (const chunk of batch) {
-          const embedding = await embedText(chunk.content);
-          docs.push({ ...chunk, repo, embedding });
-        }
+      const DB_BATCH = 20;
+      for (let i = 0; i < allChunks.length; i += DB_BATCH) {
+        const batch = allChunks.slice(i, i + DB_BATCH);
+        const vectors = await embedBatch(batch.map((c) => c.content), null, 8);
+        const docs = batch.map((chunk, idx) => ({
+          ...chunk,
+          repo,
+          embedding: vectors[idx],
+        }));
         await CodeChunk.insertMany(docs);
         jobs[repo].processed += batch.length;
       }
@@ -62,3 +67,26 @@ router.get("/ingest/status/:repoUrl", (req, res) => {
 });
 
 module.exports = router;
+router.post("/ingest", async (req, res) => {
+  const { repoUrl } = req.body;
+  console.log("[ingest] request received:", repoUrl); // ADD
+  // ...existing code...
+
+  (async () => {
+    try {
+      const localPath = await cloneRepo(repoUrl);
+      console.log("[ingest] cloned to", localPath); // ADD
+      const files = collectFiles(localPath);
+      console.log("[ingest] files found:", files.length); // ADD
+      // ...
+      jobs[repo].total = allChunks.length;
+      console.log("[ingest] chunks:", allChunks.length); // ADD
+      // ...inside the for loop, after jobs[repo].processed += batch.length;
+      console.log(`[ingest] embedded ${jobs[repo].processed}/${allChunks.length}`); // ADD
+    } catch (err) {
+      console.error("[ingest] failed:", err); // ADD
+      jobs[repo].status = "error";
+      jobs[repo].error = err.message;
+    }
+  })();
+});

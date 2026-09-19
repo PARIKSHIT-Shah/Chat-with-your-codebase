@@ -14,7 +14,7 @@ export default function App() {
   const threadRef = useRef(null);
 
   useEffect(() => {
-    return () => clearInterval(pollRef.current);
+    return () => clearTimeout(pollRef.current);
   }, []);
 
   useEffect(() => {
@@ -22,29 +22,45 @@ export default function App() {
   }, [messages, asking]);
 
   const startIngest = async () => {
-    if (!repoUrl.trim()) return;
-    setActiveRepo(repoUrl.trim());
+    const url = repoUrl.trim();
+    if (!url) return;
+    setActiveRepo(url);
     setJob({ status: "running", processed: 0, total: 0 });
 
     try {
-      await api.post("/ingest", { repoUrl: repoUrl.trim() });
+      await api.post("/ingest", { repoUrl: url }, { timeout: 15000 });
     } catch (err) {
       setJob({ status: "error", error: err.response?.data?.error || err.message });
       return;
     }
 
-    clearInterval(pollRef.current);
-    pollRef.current = setInterval(async () => {
+    clearTimeout(pollRef.current);
+    let failures = 0;
+
+    // Wait for each response before asking again
+    const poll = async () => {
       try {
-        const { data } = await api.get(`/ingest/status/${encodeURIComponent(repoUrl.trim())}`);
-        setJob(data);
-        if (data.status === "done" || data.status === "error") {
-          clearInterval(pollRef.current);
+        const { data } = await api.get(
+          `/ingest/status/${encodeURIComponent(url)}`,
+          { timeout: 10000 }
+        );
+        failures = 0;
+        if (data.status === "not_started") {
+          setJob({ status: "error", error: "Server lost the job. Click Index again." });
+          return;
         }
+        setJob(data);
+        if (data.status === "done" || data.status === "error") return;
       } catch {
-        clearInterval(pollRef.current);
+        failures += 1;
+        if (failures >= 5) {
+          setJob({ status: "error", error: "Cannot reach the server. Is the backend running?" });
+          return;
+        }
       }
-    }, 1500);
+      pollRef.current = setTimeout(poll, 1500);
+    };
+    poll();
   };
 
   const askQuestion = async () => {
