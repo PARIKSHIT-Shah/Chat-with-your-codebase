@@ -28,7 +28,7 @@ export default function App() {
     setJob({ status: "running", processed: 0, total: 0 });
 
     try {
-      await api.post("/ingest", { repoUrl: url }, { timeout: 15000 });
+      await api.post("/ingest", { repoUrl: url }, { timeout: 650000 });
     } catch (err) {
       setJob({ status: "error", error: err.response?.data?.error || err.message });
       return;
